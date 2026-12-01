@@ -7,7 +7,7 @@ mkdir -p $RUNTIME_DIR
 
 echo "Downloading standalone Python"
 curl -L https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.14.9+20261021-x86_64-unknown-linux-gnu-install_only.tar.gz -o python.tar.gz
-tar -xzf python.tar.gz -C $RUNTIME_DIR --stip-components=1
+tar -xzf python.tar.gz -C $RUNTIME_DIR --strip-components=1
 rm python.tar.gz
 
 echo "Settings pip and dependencies"

@@ -1,3 +1,6 @@
+# Remove python-runtime
+python-runtime
+
 # Logs
 logs
 *.log
@@ -12,8 +15,12 @@ dist
 dist-ssr
 *.local
 
+skills
+
 # Editor directories and files
 .vscode/*
+.zed/*
+.dir-locals.el
 !.vscode/extensions.json
 .idea
 .DS_Store
