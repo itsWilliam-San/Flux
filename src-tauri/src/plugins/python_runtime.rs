@@ -1,4 +1,4 @@
-use log::warn;
+use log::{debug, warn};
 
 use crate::error::PythonRuntimeError;
 use crate::plugins::loader::find_plugins;
@@ -81,6 +81,8 @@ impl PythonRuntime {
         log_dir: PathBuf,
     ) -> Result<(Self, Receiver<PythonRuntimeEvents>), PythonRuntimeError> {
         let python_path = resolve_python_executable(resource_dir)?;
+
+        debug!("Using the following Python Path: {python_path:#?}");
 
         let (tx, rx) = mpsc::channel::<PythonRuntimeEvents>();
 

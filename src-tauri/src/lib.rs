@@ -280,6 +280,7 @@ pub fn run() {
             let mut plugin_dir = app.path().app_local_data_dir()?;
             plugin_dir.push("plugins");
 
+            fs::create_dir_all(&plugin_dir).expect("Failed to create the folder Plugins");
             let (mut runtime, rx) = PythonRuntime::new(resource_dir, plugin_dir, log_dir)
                 .inspect_err(|e| error!("Python runtime failed to start: {e:?}"))?;
 
