@@ -1,37 +1,54 @@
-# scripts/setup-python.ps1
+#requires -Version 5.1
 $ErrorActionPreference = "Stop"
 
-Write-Host "==> Settings Standalone Python for Windows..."
+function Invoke-External
+{
+    param([Parameter(Mandatory = $true)][scriptblock]$Command)
+    & $Command
+    if ($LASTEXITCODE -ne 0)
+    {
+        throw "Comando externo falhou com exit code $LASTEXITCODE"
+    }
+}
+
+Write-Host "==> Setting Standalone Python for Windows..."
 
 $runtimeDir = "src-tauri/python-runtime"
-if (-not (Test-Path $runtimeDir)) {
-   New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
+if (Test-Path $runtimeDir)
+{
+    Remove-Item -Recurse -Force $runtimeDir
 }
+New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
 
-Write-Host "Downloading Python"
-$zipPath = "python.zip"
-Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.14.9/python-3.14.9-embed-amd64.zip" -OutFile $zipPath
-Expand-Archive -Path $zipPath -DestinationPath $runtimeDir -Force
-Remove-Item $zipPath
+$archivePath = "python.tar.gz"
+$downloadUrl = "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.14.9+20261021-x86_64-pc-windows-msvc-install_only.tar.gz"
 
-$pthFile = Join-Path $runtimeDir "python314._pth"
-if (Test-Path $pthFile) {
-   Write-Host "Fixing ._pth file"
-   $content = Get-Content $pthFile
-   $content -replace '#import site', 'import site' | Set-Content $pthFile
-}
+Write-Host "Downloading Python standalone..."
+Invoke-WebRequest -Uri $downloadUrl -OutFile $archivePath
 
-Write-Host "Installing PIP"
-$getPipPath = "get-pip.py"
-Invoke-WebRequest -Uri "https://bootstrap.pypa.io/get-pip.py" -OutFile $getPipPath
+Write-Host "Extracting archive..."
+Invoke-External { tar -xzf $archivePath -C $runtimeDir --strip-components=1 }
+Remove-Item $archivePath
+
 $pythonExe = Join-Path $runtimeDir "python.exe"
-& $pythonExe $getPipPath --no-warn-script-location
-Remove-Item $getPipPath
-& $pythonExe -m pip install -e ./sdk-python
+if (-not (Test-Path $pythonExe))
+{
+    throw "python.exe não encontrado em $runtimeDir após extração."
+}
 
-if (Test-Path "requirements.txt") {
-   Write-Host "Installing python dependencies'"
-   & $pythonExe -m pip install --no-warn-script-location -r requirements.txt
+Write-Host "Upgrading pip and installing build tools..."
+Invoke-External { & $pythonExe -m pip install --no-warn-script-location --upgrade pip setuptools wheel }
+
+Write-Host "Installing PYTHON-SDK..."
+Invoke-External { & $pythonExe -m pip install --no-warn-script-location -e ./sdk-python }
+
+if (Test-Path "requirements.txt")
+{
+    Write-Host "Installing python dependencies..."
+    Invoke-External { & $pythonExe -m pip install --no-warn-script-location -r requirements.txt }
+} else
+{
+    Write-Warning "[WARN] requirements.txt not found. No dependencies installed"
 }
 
 Write-Host "==> Finished"
