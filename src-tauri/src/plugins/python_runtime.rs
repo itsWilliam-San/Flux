@@ -45,21 +45,13 @@ fn resolve_python_executable(resource_dir: PathBuf) -> Result<PathBuf, PythonRun
 
         if cfg!(target_os = "windows") {
             let win_bin1 = dir.join("python.exe");
-            let win_bin2 = dir.join("Scripts").join("python.exe");
             if win_bin1.is_file() {
                 return Ok(win_bin1);
             }
-            if win_bin2.is_file() {
-                return Ok(win_bin2);
-            }
         } else {
             let unix_bin1 = dir.join("bin").join("python3");
-            let unix_bin2 = dir.join("bin").join("python");
             if unix_bin1.is_file() {
                 return Ok(unix_bin1);
-            }
-            if unix_bin2.is_file() {
-                return Ok(unix_bin2);
             }
         }
     }
