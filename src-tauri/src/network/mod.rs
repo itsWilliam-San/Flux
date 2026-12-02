@@ -153,7 +153,7 @@ pub struct Segment {
     #[serde(rename = "Intermediates", default)]
     pub intermediates: Vec<IntermediateId>,
     #[serde(rename = "IntermediateDistance")]
-    pub intermediate_distance: Length,
+    pub intermediate_distance: Option<Length>,
 }
 
 pub trait Station {

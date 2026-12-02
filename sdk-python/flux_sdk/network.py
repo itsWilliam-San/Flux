@@ -1,7 +1,9 @@
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class Pipe(BaseModel):
+class PipeDTO(BaseModel):
     Material: str
     Length: float = Field(gt=0.0, description="Comprimento deve ser maior que 0 metros")
     Slope: float
@@ -10,7 +12,7 @@ class Pipe(BaseModel):
     )
 
 
-class Primary(BaseModel):
+class PrimaryDTO(BaseModel):
     ID: str
     TerrainLevel: float
     InvertLevel: float
@@ -19,10 +21,10 @@ class Primary(BaseModel):
     )
     UpstreamManholes: list[str] | None = None
     DownstreamConnection: tuple[str, str] | None = None
-    psets: dict | None = None
+    psets: dict[str, dict[str, Any]] | None = None
 
 
-class Intermediate(BaseModel):
+class IntermediateDTO(BaseModel):
     ID: str
     TerrainLevel: float
     InvertLevel: float
@@ -31,26 +33,20 @@ class Intermediate(BaseModel):
     )
 
 
-class Connection(BaseModel):
+class ConnectionDTO(BaseModel):
     kind: str
     InvertLevel: float
 
 
 class Segment(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
-
     ID: str
-    connection: Connection | None = Field(default=None, alias="Connection")
-    pipe: Pipe = Field(..., alias="Pipe")
+    Connection: ConnectionDTO | None = Field(default=None)
+    Pipe: PipeDTO
     Intermediates: list[str] | None = None
     IntermediateDistance: float | None = None
 
 
 class System(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
-
-    primary: list[Primary] = Field(..., alias="Primary")
-    Intermediates: list[Intermediate] | None = Field(
-        default=None, alias="Intermediates"
-    )
+    Primary: list[PrimaryDTO]
+    Intermediates: list[IntermediateDTO] | None = Field(default=None)
     Segments: list[Segment]
