@@ -1,5 +1,5 @@
 [package]
-name = "Python Runtimer"
+name = "python-runtimer"
 version = "0.1.0"
 description = ""
 authors = ["William Souza Santos"]
@@ -11,3 +11,13 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+[dependencies]
+serde = { workspace = true }
+tokio = { workspace = true }
+serde_json = { workspace = true }
+log = { workspace = true }
+
+[dev-dependencies]
+fern = "0.6"
+thiserror = "2.0"

@@ -1,5 +1,7 @@
+mod errors;
 mod loader;
 mod plugin;
+pub mod rpc;
 
 use log::{debug, warn};
 
@@ -23,7 +25,6 @@ pub struct PythonRuntime {
     plugins: Mutex<HashMap<String, Plugin>>,
     tx: Sender<PythonRuntimeEvents>,
 }
-
 
 impl PythonRuntime {
     pub fn get_plugin(&self, plugin_id: &str) -> Option<PluginDescription> {
