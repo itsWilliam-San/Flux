@@ -1,5 +1,5 @@
 # Remove python-runtime
-python-runtime
+/src-tauri/python-runtime/
 
 # Logs
 logs
@@ -29,9 +29,6 @@ skills
 *.njsproj
 *.sln
 *.sw?
-
-# This is add through a CD pipeline
-python-runtime/*
 
 # Plugins should not be included with this repo.
 plugins/*

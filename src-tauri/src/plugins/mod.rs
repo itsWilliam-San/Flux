@@ -61,21 +61,26 @@ pub struct PluginParameter {
 
 pub mod plugin {
     use std::{
-        backtrace::Backtrace,
         io::{BufReader, Write},
         path::Path,
-        sync::{
-            mpsc::{self, Receiver, Sender},
-            Arc, Mutex,
-        },
+        sync::Arc,
         thread,
         time::Duration,
     };
 
-    use log::{debug, info, warn};
+    use log::{info, warn};
+    use tokio::sync::{
+        mpsc::{self, Receiver, Sender},
+        Mutex,
+    };
+
+    use tokio::time::timeout;
 
     use crate::{
-        error::{AppError, PluginError},
+        error::{
+            AppError,
+            PluginError::{self},
+        },
         plugins::python_runtime::{PluginId, PythonRuntimeEvents},
     };
 
@@ -94,21 +99,24 @@ pub mod plugin {
 
     impl PluginHandle {
         /// Send an RPC request to the plugin's stdin.
-        pub fn send_rpc(&self, payload: RpcRequest) -> Result<(), PluginError> {
+        pub async fn send_rpc(&self, payload: RpcRequest) -> Result<(), PluginError> {
             self.stdin_sender
                 .send(payload)
+                .await
                 .map_err(|_| PluginError::PluginDisconnected("send channel closed".into()))
         }
 
         /// Block until a response arrives or the timeout expires.
-        pub fn recv_response(&self, timeout: Duration) -> Result<RpcResponse, PluginError> {
-            let guard = self
-                .stdout_receiver
-                .lock()
-                .map_err(|_| PluginError::InternalError("receiver mutex poisoned".into()))?;
-            guard
-                .recv_timeout(timeout)
-                .map_err(|_| PluginError::InternalError("plugin response timed out".into()))
+        pub async fn recv_response(&self, duration: Duration) -> Result<RpcResponse, PluginError> {
+            let mut rx = self.stdout_receiver.lock().await;
+
+            match timeout(duration, rx.recv()).await {
+                Ok(Some(val)) => Ok(val),
+                Ok(None) => unimplemented!(),
+                Err(elapsed) => Err(PluginError::InternalError(
+                    format!("Plugin response timed out. {}", elapsed).into(),
+                )),
+            }
         }
     }
 
@@ -151,9 +159,11 @@ pub mod plugin {
 
         /// TODO Maybe some code here shouldn't belong here but in the PythonRuntime
         /// while some others should belong here, or maybe everythin here should belong to PythonRuntime
-        pub fn start(&mut self, python_path: &Path, log_dir: &Path) -> Result<(), AppError> {
-            let (tx_req, rx_req) = mpsc::channel::<RpcRequest>();
-            let (tx_res, rx_res) = mpsc::channel::<RpcResponse>();
+        pub async fn start(&mut self, python_path: &Path, log_dir: &Path) -> Result<(), AppError> {
+            let (tx_req, mut rx_req) = mpsc::channel::<RpcRequest>(1);
+
+            // Esse daqui vira oneshot.
+            let (tx_res, rx_res) = mpsc::channel::<RpcResponse>(1);
 
             let local_handle = Arc::clone(&self.handle);
 
@@ -168,7 +178,7 @@ pub mod plugin {
             let plugin_id = self.description.manifest.id.clone();
 
             let local_tx = self.tx.clone();
-            let _ = thread::spawn(move || {
+            let _ = thread::spawn(async move || {
                 let mut child = match command.spawn() {
                     Ok(c) => c,
                     Err(e) => {
@@ -193,16 +203,14 @@ pub mod plugin {
                 };
 
                 // Reader thread: deserialise newline-delimited JSON responses from stdout
-                let _stdout_thread = thread::spawn(move || {
+                let _stdout_thread = thread::spawn(async move || {
                     let reader = BufReader::new(stdout);
                     let stream =
                         serde_json::Deserializer::from_reader(reader).into_iter::<RpcResponse>();
                     for item in stream {
                         match item {
                             Ok(response) => {
-                                if tx_res.send(response).is_err() {
-                                    break;
-                                }
+                                tx_res.send(response).await;
                             }
                             Err(err) => {
                                 warn!("Plugin sent an invalid JSON payload: {err}");
@@ -212,7 +220,7 @@ pub mod plugin {
                 });
 
                 // Writer loop: forward queued RPC requests to the plugin's stdin
-                while let Ok(request) = rx_req.recv() {
+                while let Some(request) = rx_req.recv().await {
                     match serde_json::to_string(&request) {
                         Ok(json_string) => {
                             if let Err(e) = writeln!(stdin, "{}", json_string) {
@@ -244,7 +252,7 @@ pub mod plugin {
                 let _ = _stdout_thread.join();
                 info!("Plugin '{plugin_id}' stopped and I/O threads finished");
 
-                let mut guard = local_handle.lock().unwrap_or_else(|e| e.into_inner());
+                let mut guard = local_handle.lock().await;
                 *guard = None;
 
                 let _ = local_tx
@@ -252,6 +260,7 @@ pub mod plugin {
                         PluginId(plugin_id.clone()),
                         python_runtime::PluginState::Unloaded,
                     ))
+                    .await
                     .inspect_err(|_| warn!("Failed to send Plugin Exited event."));
             });
 
@@ -260,7 +269,7 @@ pub mod plugin {
                 stdout_receiver: Mutex::new(rx_res),
             };
 
-            let mut guard = self.handle.lock().unwrap_or_else(|e| e.into_inner());
+            let mut guard = self.handle.lock().await;
             *guard = Some(plugin_handle);
 
             let _ = self
@@ -269,21 +278,19 @@ pub mod plugin {
                     PluginId(self.description.manifest.id.clone()),
                     python_runtime::PluginState::Loaded,
                 ))
+                .await
                 .inspect_err(|_| warn!("Failed to send Plugin Loaded event."));
             Ok(())
         }
 
         /// Send a request and block until the plugin responds (30 s timeout).
-        pub fn send_request(&self, request: RpcRequest) -> Result<RpcResponse, PluginError> {
-            if let Ok(guard) = self.handle.lock() {
-                if let Some(handle) = &*guard {
-                    handle.send_rpc(request)?;
-                    handle.recv_response(Duration::from_secs(30))
-                } else {
-                    return Err(PluginError::PluginNotStarted);
-                }
+        pub async fn send_request(&self, request: RpcRequest) -> Result<RpcResponse, PluginError> {
+            let guard = self.handle.lock().await;
+            if let Some(handle) = &*guard {
+                handle.send_rpc(request).await?;
+                handle.recv_response(Duration::from_secs(30)).await
             } else {
-                todo!()
+                return Err(PluginError::PluginNotStarted);
             }
         }
     }
