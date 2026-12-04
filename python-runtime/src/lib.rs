@@ -24,42 +24,6 @@ pub struct PythonRuntime {
     tx: Sender<PythonRuntimeEvents>,
 }
 
-fn resolve_python_executable(resource_dir: PathBuf) -> Result<PathBuf, PythonRuntimeError> {
-    if cfg!(debug_assertions) {
-        let output = if cfg!(target_os = "windows") {
-            std::process::Command::new("where.exe")
-                .arg("python")
-                .output()
-        } else {
-            std::process::Command::new("which").arg("python3").output()
-        };
-
-        if let Ok(res) = output {
-            if res.status.success() {
-                let stdout = String::from_utf8_lossy(&res.stdout);
-                if let Some(first_line) = stdout.lines().next() {
-                    let path = PathBuf::from(first_line.trim());
-                    return Ok(path);
-                }
-            }
-        }
-    } else {
-        let dir = resource_dir.join(PYTHON_RUNTIME_FOLDER);
-
-        if cfg!(target_os = "windows") {
-            let win_bin1 = dir.join("python.exe");
-            if win_bin1.is_file() {
-                return Ok(win_bin1);
-            }
-        } else {
-            let unix_bin1 = dir.join("bin").join("python3");
-            if unix_bin1.is_file() {
-                return Ok(unix_bin1);
-            }
-        }
-    }
-    Err(PythonRuntimeError::PythonExecutableNotFound)
-}
 
 impl PythonRuntime {
     pub fn get_plugin(&self, plugin_id: &str) -> Option<PluginDescription> {
