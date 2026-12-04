@@ -1,3 +1,5 @@
+use thiserror::Error;
+
 /// Top-level errors managing the Python execution lifecycle.
 #[derive(Error, Debug)]
 pub enum PythonRuntimeError {

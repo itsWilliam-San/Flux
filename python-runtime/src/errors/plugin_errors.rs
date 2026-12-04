@@ -1,3 +1,5 @@
+use thiserror::Error;
+
 /// Errors relating to individual plugin operations.
 #[derive(Error, Debug)]
 pub enum PluginError {

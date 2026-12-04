@@ -1,3 +1,5 @@
+use thiserror::Error;
+
 /// Errors specific to the JSON-RPC communication protocol.
 #[derive(Error, Debug)]
 pub enum JsonRpcError {
