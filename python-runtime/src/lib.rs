@@ -1,3 +1,6 @@
+mod loader;
+mod plugin;
+
 use log::{debug, warn};
 
 use crate::error::PythonRuntimeError;

@@ -1,4 +1,4 @@
-[worskace]
+[workspace]
 resolver = "2"
 members = ["src-tauri", "python-runtime"]
 

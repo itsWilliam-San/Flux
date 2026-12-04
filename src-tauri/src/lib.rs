@@ -35,7 +35,7 @@ const NETWORK_UPDATE_EVENT: &str = "network-data-changed";
 
 mod error;
 mod network;
-mod plugins;
+mod rpc;
 
 #[tauri::command]
 /// This functions is supposed to update the plugins list, fetching it again.

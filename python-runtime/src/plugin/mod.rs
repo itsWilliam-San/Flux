@@ -295,34 +295,3 @@ pub mod plugin {
         }
     }
 }
-
-pub fn base_command(python_path: &Path) -> Command {
-    let mut cmd = Command::new(python_path);
-
-    cmd.stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .env("PYTHONUNBUFFERED", "1")
-        .env("PYTHONNOUSERSITE", "1");
-
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-
-    // In release builds, set PYTHONHOME so the bundled interpreter finds its stdlib.
-    #[cfg(not(debug_assertions))]
-    {
-        if let Some(parent) = python_path.parent() {
-            if parent.file_name().and_then(|n| n.to_str()) == Some("bin") {
-                if let Some(root) = parent.parent() {
-                    cmd.env("PYTHONHOME", root.to_string_lossy().to_string());
-                }
-            }
-        }
-    }
-
-    cmd
-}
