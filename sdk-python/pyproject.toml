@@ -1,15 +1,15 @@
 [build-system]
-requires = ["setuptools>=61.0"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
 [project]
 name = "flux-sdk"
 version = "0.1.0"
-readme= "README.md"
+readme = "README.md"
 description = "SDK for creating plugins and scripts for Flux"
 requires-python = ">=3.10"
 dependencies = ["pydantic>=2.0"]
 
-[tool.setuptools.packages.find]
+[tool.hatch.build.targets.wheel]
 where = ["."]
 include = ["flux_sdk"]
